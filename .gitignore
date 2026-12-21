@@ -1,0 +1,20 @@
+# .NET build output. The DLL in lib/ is built locally (dotnet build) and by the publish workflow.
+[Bb]in/
+[Oo]bj/
+*.dll
+*.pdb
+
+# vvvv: compiled cache of the VL documents
+.vl/
+
+# IDEs
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

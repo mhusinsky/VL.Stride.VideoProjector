@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>VL.Stride.VideoProjector</id>
+    <!-- Bump on every publish, nuget.org refuses an existing version. Pre-releases need a suffix like -alpha. -->
+    <version>0.1.0-alpha</version>
+    <title>VL.Stride.VideoProjector</title>
+    <!-- Required: fill in before the first publish. Packing fails while this is empty. -->
+    <authors>Matthias Husinsky, Claude Opus 5.5</authors>
+    <description>Simulates video projectors in VL.Stride: a light that projects an image into an off-center perspective frustum, with no light outside the image, shadows, and a projection calculator for projector datasheets. For vvvv gamma 7.4 and 8.0.</description>
+    <readme>README.md</readme>
+    <tags>VL vvvv stride projector projection light projection-mapping</tags>
+    <projectUrl>https://github.com/mhusinsky/VL.Stride.VideoProjector</projectUrl>
+    <repository type="git" url="https://github.com/mhusinsky/VL.Stride.VideoProjector" />
+    <license type="expression">MIT</license>
+    
+    <dependencies>
+      <group targetFramework="net8.0">
+        <dependency id="VL.Stride" version="2025.7.4" />
+        <dependency id="VL.Stride.TextureFX" version="2025.7.4" />
+      </group>
+    </dependencies>
+  </metadata>
+  <files>
+    <!-- Paths are relative to this file -->
+    <file src="..\VL.Stride.VideoProjector.vl" target="" />
+    <file src="..\README.md" target="" />
+    <file src="..\lib\net8.0\VL.Stride.VideoProjector.dll" target="lib\net8.0" />
+    <file src="..\lib\net8.0\VL.Stride.VideoProjector.xml" target="lib\net8.0" />
+    <file src="..\shaders\*.sdsl" target="shaders" />
+    <file src="..\help\*.vl" target="help" />
+  </files>
+</package>

@@ -1,0 +1,198 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>VL.Stride.VideoProjector</name>
+    </assembly>
+    <members>
+        <member name="T:VL.Stride.VideoProjector.ProjectorAttenuation">
+            <summary>How the light gets weaker with distance.</summary>
+        </member>
+        <member name="F:VL.Stride.VideoProjector.ProjectorAttenuation.None">
+            <summary>No falloff: the image is equally bright at every distance up to the far plane.</summary>
+        </member>
+        <member name="F:VL.Stride.VideoProjector.ProjectorAttenuation.InverseSquare">
+            <summary>Physical falloff (ReferenceDistance / distance)²: at ReferenceDistance the light has exactly its color/intensity.</summary>
+        </member>
+        <member name="F:VL.Stride.VideoProjector.ProjectorAttenuation.Range">
+            <summary>Stride's spot light falloff: 1/d², smoothly faded out towards the far plane of the projection.</summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.ProjectorClipMode">
+            <summary>Where the projected image is cut off.</summary>
+        </member>
+        <member name="F:VL.Stride.VideoProjector.ProjectorClipMode.FrustumAndTexture">
+            <summary>Light only inside the frustum and only where the (scaled/offset) texture exists. Edge pixels are never repeated.</summary>
+        </member>
+        <member name="F:VL.Stride.VideoProjector.ProjectorClipMode.FrustumOnly">
+            <summary>Light inside the whole frustum. Outside the texture the sampler's address mode decides (wrap, mirror, border...).</summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.ProjectorFlipMode">
+            <summary>Flips the projected image. The values match the TFlipMode generic of ProjectorLightGroup.sdsl.</summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.LightVideoProjector">
+            <summary>
+            A light that behaves like a video projector: it projects a texture into a perspective frustum given as a projection
+            matrix (off-center for lens shift). Outside the image there is no light.
+            Rendered by the projector renderers, which a ProjectorLightRenderers component registers in the scene.
+            </summary>
+        </member>
+        <member name="P:VL.Stride.VideoProjector.LightVideoProjector.Projection">
+            <summary>
+            The projector's frustum: a right-handed perspective projection (clip depth 0..1), e.g. from Perspective (OffCenter).
+            It also defines near and far plane, so the light ends where a frustum drawn with the same matrix ends.
+            Any other matrix (e.g. the identity or an unconnected input) switches the light off.
+            </summary>
+        </member>
+        <member name="P:VL.Stride.VideoProjector.LightVideoProjector.ProjectiveTexture">
+            <summary>The projected image. Without a texture the frustum is lit with the plain color.</summary>
+        </member>
+        <member name="P:VL.Stride.VideoProjector.LightVideoProjector.Sampler">
+            <summary>Sampler of the image. Null: linear filtering, black border.</summary>
+        </member>
+        <member name="P:VL.Stride.VideoProjector.LightVideoProjector.MipMapScale">
+            <summary>0 = full resolution, 1 = smallest mip map. The texture needs mip maps for this to have an effect.</summary>
+        </member>
+        <member name="P:VL.Stride.VideoProjector.LightVideoProjector.TransitionArea">
+            <summary>Width of the faded border in UV units. 0 = sharp edge, like a real projector.</summary>
+        </member>
+        <member name="P:VL.Stride.VideoProjector.LightVideoProjector.ReferenceDistance">
+            <summary>Distance at which InverseSquare attenuation gives exactly the light's color.</summary>
+        </member>
+        <member name="P:VL.Stride.VideoProjector.LightVideoProjector.HasValidProjection">
+            <summary>False while Projection is not a valid perspective projection: the light is off.</summary>
+        </member>
+        <member name="F:VL.Stride.VideoProjector.LightVideoProjector.RenderProjection">
+            <summary>Projection used for rendering (shadow map). A small dummy frustum while Projection is invalid.</summary>
+        </member>
+        <member name="F:VL.Stride.VideoProjector.LightVideoProjector.WorldToProjector">
+            <summary>World to projector clip space for the light shader. All zero while Projection is invalid, which masks out every pixel.</summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.LightVideoProjectorNode">
+            <summary>
+            A light type that behaves like a video projector: a frustum given as a projection matrix (off-center for lens shift)
+            and a projected texture with no light outside the image.
+            Connect the output to the Type pin of a LightComponent and add a ProjectorLightRenderers component to the scene (e.g. to the same entity).
+            </summary>
+            <remarks>
+            The inputs are grouped into the same operations as VL.Stride's ProjectorLight / VideoProjectorLight:
+            SetupLight, SetShadow and SetupProjectiveTexture. Each of them can be called from a different operation of a patch.
+            </remarks>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.LightVideoProjectorNode.Update">
+            <returns>The light type for LightComponent. Always the same instance.</returns>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.LightVideoProjectorNode.SetupLight(VL.Core.Optional{Stride.Core.Mathematics.Color4},Stride.Core.Mathematics.Matrix,VL.Stride.VideoProjector.ProjectorAttenuation,System.Single)">
+            <param name="color">Light color (default white). The brightness comes from the Intensity of the LightComponent.</param>
+            <param name="projection">The projector's frustum: a right-handed perspective projection with depth 0..1, e.g. from Perspective (OffCenter). It also defines near and far plane, so the light ends where a frustum drawn with the same matrix ends. Not connected or not a perspective projection: the light is off.</param>
+            <param name="attenuation">Falloff with distance.</param>
+            <param name="referenceDistance">Distance at which InverseSquare attenuation gives exactly the light's color.</param>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.LightVideoProjectorNode.SetShadow(Stride.Rendering.Lights.LightStandardShadowMap)">
+            <param name="shadow">Shadow settings, e.g. from LightStandardShadowMap. Null disables shadows.</param>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.LightVideoProjectorNode.SetupProjectiveTexture(Stride.Graphics.Texture,VL.Core.Optional{Stride.Core.Mathematics.Vector2},Stride.Core.Mathematics.Vector2,System.Single,System.Single,VL.Stride.VideoProjector.ProjectorFlipMode,Stride.Graphics.SamplerState,VL.Stride.VideoProjector.ProjectorClipMode)">
+            <param name="projectiveTexture">The projected image. Without a texture the frustum is lit with the plain color.</param>
+            <param name="uvScale">Scale of the texture coordinates (default 1, 1).</param>
+            <param name="uvOffset">Offset of the texture coordinates.</param>
+            <param name="mipMapScale">0 = full resolution, 1 = smallest mip map (texture needs mip maps).</param>
+            <param name="transitionArea">Width of the faded border in UV units, like Transition Area of LightSpot. 0 = sharp edge.</param>
+            <param name="flipMode">Flips the projected image.</param>
+            <param name="sampler">Sampler of the image. Default: linear filtering, black border.</param>
+            <param name="clipMode">FrustumAndTexture: no light outside the image (edge pixels are never repeated). FrustumOnly: the sampler's address mode decides outside the texture.</param>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.ProjectorFrustum">
+            <summary>
+            Math for a video projector frustum given as a projection matrix.
+            Conventions: right-handed, the projector looks along its local -Z (like Stride cameras and lights), clip depth 0..1.
+            </summary>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.ProjectorFrustum.GetNearFar(Stride.Core.Mathematics.Matrix@,System.Single@,System.Single@)">
+            <summary>
+            Near and far distance of a right-handed perspective projection matrix with depth range 0..1.
+            </summary>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.ProjectorFrustum.IsValidProjection(Stride.Core.Mathematics.Matrix@)">
+            <summary>
+            True if the matrix is a right-handed perspective projection with depth 0..1 whose near and far planes can be read:
+            0 &lt; near &lt; far, both finite.
+            </summary>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.ProjectorFrustum.GetCorners(Stride.Core.Mathematics.Matrix@,System.Span{Stride.Core.Mathematics.Vector3})">
+            <summary>
+            The 8 corners of the frustum in world space: near plane first (LB, RB, RT, LT), then far plane.
+            </summary>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.ProjectorFrustum.Corners(Stride.Core.Mathematics.Matrix,Stride.Core.Mathematics.Matrix)">
+            <summary>
+            The 8 corners of the frustum in world space, as an array (e.g. for drawing it in VL).
+            </summary>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.ProjectorFrustum.RemoveScale(Stride.Core.Mathematics.Matrix@)">
+            <summary>
+            World matrix with its scale removed. Scaling a projector's entity must not distort its view.
+            </summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.Rendering.ProjectorLightGroupRenderer">
+            <summary>
+            Light renderer for <see cref="T:VL.Stride.VideoProjector.LightVideoProjector"/>. Plays the role LightSpotGroupRenderer plays for LightSpot.
+            Lights are grouped by shadow renderer/type, texture, sampler and flip mode (those change the shader or its resources).
+            Everything else (matrices, UVs, mask, falloff) is per light.
+            </summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.Rendering.ProjectorLightGroupRenderer.ProjectorLightShaderGroup">
+            <summary>
+            One group of projector lights = one ProjectorLightGroup shader in the lighting composition.
+            </summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.Rendering.ProjectorLightGroupKeys">
+            <summary>
+            Parameter keys of shaders/ProjectorLightGroup.sdsl.
+            Stride's AssemblyProcessor normally generates these (*.sdsl.cs) and assigns their names.
+            This project doesn't use it, so the keys are named and registered by hand, the same way VL.Stride does it (see GenericValueKeys).
+            </summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.Rendering.ShadowReceiverKeys">
+            <summary>
+            Keys of Stride's shadow receiver shaders (ShadowMapReceiverBase), which we reuse unchanged.
+            The generated class Stride.Rendering.Shadows.ShadowMapReceiverBaseKeys is internal, so it is reached through reflection.
+            The keys are looked up by name as a fallback.
+            </summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.Rendering.ProjectorShadowMapRenderer">
+            <summary>
+            Shadow maps for <see cref="T:VL.Stride.VideoProjector.LightVideoProjector"/>. Same as Stride's LightSpotShadowMapRenderer, but the shadow camera
+            uses the projector's (off-center) view and projection. The receiver shader is Stride's ShadowMapReceiverSpot, unchanged.
+            </summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.Rendering.VideoProjectorModule">
+            <summary>
+            Makes this assembly known to Stride.
+            Stride resolves the processor of ProjectorLightRenderers ([DefaultEntityComponentRenderer]) through its AssemblyRegistry.
+            Stride's build tools register an assembly there automatically, but this project doesn't use them, so the
+            registration happens here. Without it the processor is never created and projector lights stay dark.
+            </summary>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.Rendering.VideoProjectorModule.Trace(System.String)">
+            <summary>
+            Diagnostics: set the environment variable VL_VIDEOPROJECTOR_TRACE to a file path to get a trace of what the renderers do.
+            </summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.ProjectorLightRenderers">
+            <summary>
+            Registers the renderers for projector lights in every graphics compositor that renders this entity's scene.
+            Add it once, e.g. to the projector's entity. Without it, LightVideoProjector lights stay dark.
+            Stride and VL.Stride stay unchanged: the renderers are added at runtime to ForwardLightingRenderFeature.LightRenderers
+            and ShadowMapRenderer.Renderers.
+            </summary>
+        </member>
+        <member name="M:VL.Stride.VideoProjector.ProjectorLightRenderers.TraceSceneState">
+            <summary>Diagnostics only: describes the scene this component lives in.</summary>
+        </member>
+        <member name="T:VL.Stride.VideoProjector.ProjectorLightRenderersProcessor">
+            <summary>
+            Stride creates one instance per visibility group, i.e. per render system (graphics compositor) that draws the scene.
+            Each instance makes sure its render system has the projector renderers. It checks every frame, because VL can
+            refill the renderer lists when the compositor is patched.
+            </summary>
+        </member>
+    </members>
+</doc>

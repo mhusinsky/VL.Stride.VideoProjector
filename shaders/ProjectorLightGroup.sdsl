@@ -1,0 +1,134 @@
+// A group of projector lights (VL.Stride.VideoProjector).
+//
+// Like Stride's LightSpotGroup + TextureProjectionReceiverSpot, but:
+// - the frustum comes from a full world-to-clip matrix per light, so off-center projections (lens shift) work
+// - the image is sampled with a sampler chosen on the C# side (default: linear, black border)
+// - the mask is applied to the final sample UV (after UV scale/offset), so edge pixels are never repeated
+//
+// TMaxLightCount: number of lights in this group
+// THasTexture:    false = light the frustum with the plain color
+// TFlipMode:      0 none, 1 flip X, 2 flip Y, 3 flip XY (ProjectorFlipMode)
+//
+// Parameter names must match ProjectorLightGroupKeys in src/ProjectorLightKeys.cs.
+shader ProjectorLightGroup<int TMaxLightCount, bool THasTexture, int TFlipMode> :
+    DirectLightGroupPerDraw,    // LightCount, PrepareDirectLightCore(), ComputeTextureProjection(), ...
+    LightUtil                   // GetDistanceAttenuation()
+{
+    cbuffer PerDraw.Lighting
+    {
+        float4 LightPositions[TMaxLightCount];      // xyz: position WS, w: 1 / range²
+        float4 LightDirections[TMaxLightCount];     // xyz: direction WS, w: reference distance²
+        float4 LightColors[TMaxLightCount];         // rgb: color * intensity, a: attenuation mode (0 none, 1 inverse square, 2 range)
+        float4x4 WorldToProjectorUV[TMaxLightCount];// view * projection of the projector
+        float4 UVScaleOffset[TMaxLightCount];       // xy: UV scale, zw: UV offset
+        float4 ProjectionParams[TMaxLightCount];    // x: mip level, y: edge softness, z: clip mode (0 frustum and texture, 1 frustum only)
+    }
+
+    rgroup PerDraw.Lighting
+    {
+        Texture2D ProjectionTexture;
+        SamplerState ProjectionSampler;
+    }
+
+    override int GetMaxLightCount()
+    {
+        return TMaxLightCount;
+    }
+
+    float ComputeProjectorDistanceAttenuation(float distance, int lightIndex)
+    {
+        float mode = LightColors[lightIndex].a;
+        if (mode < 0.5)
+            return 1.0;
+
+        if (mode < 1.5)
+        {
+            float referenceDistanceSquared = LightDirections[lightIndex].w;
+            return referenceDistanceSquared / max(distance * distance, 0.0001);
+        }
+
+        return GetDistanceAttenuation(distance, LightPositions[lightIndex].w);
+    }
+
+    // 1 inside the [0,1] rectangle, 0 outside.
+    // softness > 0: smooth fade inside the rectangle (like Stride's TransitionArea).
+    // softness = 0: sharp edge.
+    // (No screen-space derivatives here: this code runs inside the light loop, where gradients aren't allowed.)
+    float RectangleMask(float2 uv, float2 softness)
+    {
+        float2 distanceToEdge = min(uv, 1.0 - uv);
+        float2 hardMask = step(0.0, distanceToEdge);
+        float2 softMask = smoothstep(0.0, max(softness, 0.000001), distanceToEdge);
+        float2 mask = softness.x > 0.0 ? softMask : hardMask;
+        return mask.x * mask.y;
+    }
+
+    float3 ComputeProjectorColor(float3 positionWS, int lightIndex)
+    {
+        float4 clip = mul(float4(positionWS, 1.0), WorldToProjectorUV[lightIndex]);
+
+        // Mask the back side of the projector and everything outside near/far
+        float inFront = step(0.000001, clip.w);
+        float w = max(clip.w, 0.000001);
+        float depth = clip.z / w;
+        float depthMask = inFront * step(0.0, depth) * step(depth, 1.0);
+
+        float2 uv = clip.xy / w * 0.5 + 0.5;
+        uv.y = 1.0 - uv.y;
+
+        if (TFlipMode == 1 || TFlipMode == 3)
+            uv.x = 1.0 - uv.x;
+        if (TFlipMode == 2 || TFlipMode == 3)
+            uv.y = 1.0 - uv.y;
+
+        float4 scaleOffset = UVScaleOffset[lightIndex];
+        float2 textureUV = uv * scaleOffset.xy + scaleOffset.zw;
+
+        float4 projectionParams = ProjectionParams[lightIndex];
+        float mipLevel = projectionParams.x;
+        float softness = projectionParams.y;
+        float clipMode = projectionParams.z;
+
+        // Light only inside the frustum ...
+        float mask = depthMask * RectangleMask(uv, softness.xx);
+
+        // ... and (by default) only where the image is, so its edge pixels are never smeared out.
+        if (clipMode < 0.5)
+            mask *= RectangleMask(textureUV, softness * abs(scaleOffset.xy));
+
+        float3 color = 1.0;
+        if (THasTexture)
+            color = ProjectionTexture.SampleLevel(ProjectionSampler, textureUV, mipLevel).rgb;
+
+        return color * mask;
+    }
+
+    override void PrepareDirectLightCore(int lightIndex)
+    {
+        float3 lightVector = LightPositions[lightIndex].xyz - streams.PositionWS.xyz;
+        float lightVectorLength = length(lightVector);
+
+        streams.lightColor = LightColors[lightIndex].rgb;
+        streams.lightDirectionWS = lightVector / max(lightVectorLength, 0.000001);
+        streams.lightAttenuation = ComputeProjectorDistanceAttenuation(lightVectorLength, lightIndex);
+    }
+
+    // Used by effects that only need the attenuation at a position (e.g. light shafts).
+    override float ComputeAttenuation(float3 position, int lightIndex)
+    {
+        float distance = length(LightPositions[lightIndex].xyz - position);
+        float3 projection = ComputeProjectorColor(position, lightIndex);
+        return ComputeProjectorDistanceAttenuation(distance, lightIndex) * max(projection.r, max(projection.g, projection.b));
+    }
+
+    override float3 ComputeTextureProjection(float3 positionWS, int lightIndex)
+    {
+        return ComputeProjectorColor(positionWS, lightIndex);
+    }
+
+    // A projector is a light source: its highlights carry the projected image too.
+    override float3 ComputeSpecularTextureProjection(float3 positionWS, float3 reflectionWS, int lightIndex)
+    {
+        return ComputeProjectorColor(positionWS, lightIndex);
+    }
+};

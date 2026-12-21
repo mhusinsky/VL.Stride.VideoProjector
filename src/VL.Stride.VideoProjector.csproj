@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    C# part of VL.Stride.VideoProjector.
+
+    Builds lib/net8.0/VL.Stride.VideoProjector.dll, which VL.Stride.VideoProjector.vl references
+    (PlatformDependency). One DLL for both vvvv versions:
+      - compiled against vvvv gamma 7.4 (VL 2025.7.4, Stride 4.2, .NET 8)
+      - also runs in vvvv gamma 8.0 (VL 2026.8, Stride 4.3, .NET 10): .NET 10 loads .NET 8 assemblies,
+        and the Stride/VL APIs used here are the same in both versions.
+
+    After changing C# code:  dotnet build -c Release src/VL.Stride.VideoProjector.csproj
+    (close vvvv first, it locks the DLL)
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>VL.Stride.VideoProjector</RootNamespace>
+    <AssemblyName>VL.Stride.VideoProjector</AssemblyName>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <OutputPath>..\lib\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <!-- Oldest supported vvvv version; its packages are only used for compiling, vvvv brings its own at runtime -->
+    <VLVersion>2025.7.4</VLVersion>
+    <!--
+      No Stride AssemblyProcessor: it would generate serializers for the [DataContract] types and register them
+      in a module initializer. A second load of the assembly (e.g. after a rebuild while vvvv runs) then fails
+      with "Two different classes have the same DataContract Alias".
+      Nothing here is serialized by Stride; ParameterKeys and the AssemblyRegistry entry are handled in code.
+    -->
+    <StrideAssemblyProcessor>false</StrideAssemblyProcessor>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="VL.Core" Version="$(VLVersion)" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="VL.Stride.Runtime" Version="$(VLVersion)" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

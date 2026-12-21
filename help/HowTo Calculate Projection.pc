@@ -1,0 +1,6 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<PublicChannels>
+  <Channel Name="CameraComponent" Type="CameraComponent [Stride.API.Cameras]" />
+  <Channel Name="ClientBounds" Type="Rectangle [2D]" />
+  <Channel Name="VideoProjector" Type="Entity [Stride.API.Engine]" />
+</PublicChannels>

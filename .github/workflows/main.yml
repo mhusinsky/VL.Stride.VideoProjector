@@ -1,0 +1,40 @@
+# Builds the C# part and publishes the package to nuget.org,
+# following https://thegraybook.vvvv.org/reference/extending/publishing.html
+#
+# Before the first run:
+# - fill in <authors> in deployment/VL.Stride.VideoProjector.nuspec
+# - on nuget.org, create a Trusted Publishing policy for this repository with workflow file "main.yml",
+#   and add the repository secret NUGET_USER with your nuget.org profile name (not the email address)
+# Bump <version> in the nuspec for every release: nuget.org refuses a version that already exists.
+
+name: push_nuget
+
+on:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - README.md
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      id-token: write   # Trusted Publishing
+      contents: read    # checkout
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Setup NuGet
+        uses: nuget/setup-nuget@v4.0
+
+      - name: Publish VL Nuget
+        uses: vvvv/PublishVLNuget@1.1.0
+        with:
+          csproj: src\VL.Stride.VideoProjector.csproj
+          nuspec: deployment\VL.Stride.VideoProjector.nuspec
+          nuget-user: ${{ secrets.NUGET_USER }}
