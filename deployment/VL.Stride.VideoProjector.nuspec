@@ -3,7 +3,7 @@
   <metadata>
     <id>VL.Stride.VideoProjector</id>
     <!-- Bump on every publish, nuget.org refuses an existing version. Pre-releases need a suffix like -alpha. -->
-    <version>0.1.0-alpha</version>
+    <version>0.1.1-alpha</version>
     <title>VL.Stride.VideoProjector</title>
     <!-- Required: fill in before the first publish. Packing fails while this is empty. -->
     <authors>Matthias Husinsky, Claude Opus 5.5</authors>
@@ -15,10 +15,7 @@
     <license type="expression">MIT</license>
     
     <dependencies>
-      <group targetFramework="net8.0">
-        <dependency id="VL.Stride" version="2025.7.4" />
-        <dependency id="VL.Stride.TextureFX" version="2025.7.4" />
-      </group>
+      <group targetFramework="net8.0" />
     </dependencies>
   </metadata>
   <files>
